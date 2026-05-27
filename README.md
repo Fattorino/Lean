@@ -23,6 +23,42 @@ While frameworks like ROS2 offer incredible flexibility for distributed systems 
 | **Dependencies** | Minimal (C++17, Linux) | Heavy (DDS Vendors, Python/C++ libs) |
 | **Message Types**| Generated C++ structs / Python ctypes | Generated C++/Python classes |
 
+## Getting Started
+
+### 1. Install the Framework
+Clone the repository and install the framework globally on your system.
+
+```bash
+git clone https://github.com/Fattorino/Lean.git
+cd Lean
+cmake -B build -S .
+cmake --build build -j$(nproc)
+sudo cmake --install build
+```
+
+### 2. Create Your First Workspace
+Lean uses a workspace-based structure. Use the `lean` CLI tool to scaffold your first workspace.
+
+```bash
+lean create workspace my_workspace
+cd my_workspace
+```
+
+### 3. Create a Package
+Inside your workspace, scaffold a new package. This will automatically generate the directory structure, `CMakeLists.txt`, and a sample node.
+
+```bash
+lean create pkg my_pkg
+```
+
+### 4. Build the Workspace
+Compile the generated package natively using CMake.
+
+```bash
+cmake -B build -S .
+cmake --build build -j$(nproc)
+```
+
 ## Introduction to Structure
 
 Lean provides a workspace-based structure similar to `colcon`, but much simpler:
