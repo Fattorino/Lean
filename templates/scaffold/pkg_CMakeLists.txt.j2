@@ -1,0 +1,10 @@
+project({{ pkg_name }})
+
+# Define the package components
+# lean_generate_messages(${PROJECT_NAME})
+# lean_generate_parameters(${PROJECT_NAME})
+
+# Example Node
+add_executable(my_node nodes/my_node.cpp)
+target_link_libraries(my_node PRIVATE lean::core)
+# target_link_libraries(my_node PRIVATE ${PROJECT_NAME}_messages ${PROJECT_NAME}_parameters)

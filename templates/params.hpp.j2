@@ -1,0 +1,68 @@
+#pragma once
+#include <toml++/toml.h>
+#include <string>
+#include <array>
+#include <iostream>
+
+namespace {{ pkg_name }} {
+namespace params {
+
+{% macro render_structs(tree, name_prefix) %}
+{% for key, node in tree.items() %}
+{% if node.is_struct %}
+{{ render_structs(node.fields, name_prefix ~ (key|camelcase)) }}
+struct {{ name_prefix }}{{ key|camelcase }} {
+{% for fkey, fnode in node.fields.items() %}
+    {% if fnode.is_struct %}
+    {{ name_prefix }}{{ key|camelcase }}{{ fkey|camelcase }} {{ fkey }};
+    {% else %}
+    {{ fnode.type }} {{ fkey }} = {{ fnode.default }};
+    {% endif %}
+{% endfor %}
+};
+{% endif %}
+{% endfor %}
+{% endmacro %}
+
+{{ render_structs(tree, struct_name) }}
+
+struct {{ struct_name }} {
+{% for key, node in tree.items() %}
+    {% if node.is_struct %}
+    {{ struct_name }}{{ key|camelcase }} {{ key }};
+    {% else %}
+    {{ node.type }} {{ key }} = {{ node.default }};
+    {% endif %}
+{% endfor %}
+};
+
+{% macro render_loader(tree, path, toml_path) %}
+{% for key, node in tree.items() %}
+    {% if node.is_struct %}
+    if ({{ toml_path }}.is_table() || {{ toml_path }}.type() == toml::node_type::none) {
+        {{ render_loader(node.fields, path ~ "." ~ key, toml_path ~ "[\"" ~ key ~ "\"]") }}
+    }
+    {% elif 'std::array' in node.type %}
+    if (auto arr_{{ key }} = {{ toml_path }}["{{ key }}"].as_array()) {
+        for (size_t i = 0; i < {{ path }}.{{ key }}.size() && i < arr_{{ key }}->size(); ++i) {
+            {{ path }}.{{ key }}[i] = (*arr_{{ key }})[i].value_or({{ path }}.{{ key }}[i]);
+        }
+    }
+    {% else %}
+    {{ path }}.{{ key }} = {{ toml_path }}["{{ key }}"].value_or({{ path }}.{{ key }});
+    {% endif %}
+{% endfor %}
+{% endmacro %}
+
+inline {{ struct_name }} load_{{ basename }}(const toml::table& tbl) {
+    {{ struct_name }} params;
+    
+    auto node = tbl{% for key in toml_path_keys %}["{{ key }}"]{% endfor %};
+    if (!node.is_table() && node.type() != toml::node_type::none) return params;
+
+    {{ render_loader(tree, "params", "node") }}
+    return params;
+}
+
+} // namespace params
+} // namespace {{ pkg_name }}

@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/lean_bag_record.dir/link.d CMakeFiles/lean_bag_record.dir/lean_bag_record.cpp.o -o lean_bag_record  ../liblean_core.a -lrt -lpthread

@@ -1,0 +1,16 @@
+/home/gabriele/giovanni/framework/build/CMakeFiles/lean_core.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/edit_cache.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/rebuild_cache.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/list_install_components.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/install.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/install/local.dir
+/home/gabriele/giovanni/framework/build/CMakeFiles/install/strip.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/lean_bag_record.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/lean_bag_play.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/lean_bag_info.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/edit_cache.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/rebuild_cache.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/list_install_components.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/install.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/install/local.dir
+/home/gabriele/giovanni/framework/build/tools/CMakeFiles/install/strip.dir

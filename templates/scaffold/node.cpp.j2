@@ -1,0 +1,17 @@
+#include <lean/node.hpp>
+#include <lean/logger.hpp>
+
+int main(int argc, char** argv) {
+    lean::Node node(argc, argv, "my_node");
+    
+    // Example: Create a publisher or subscriber here
+    // auto pub = node.create_publisher<MyMsg>("/my_topic");
+    
+    LEAN_LOG_INFO("Node initialized and running.");
+    
+    while(true) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    
+    return 0;
+}

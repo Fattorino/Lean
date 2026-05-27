@@ -1,0 +1,2 @@
+/usr/bin/ar qc liblean_core.a CMakeFiles/lean_core.dir/src/node.cpp.o CMakeFiles/lean_core.dir/src/shm_manager.cpp.o
+/usr/bin/ranlib liblean_core.a

@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.16)
+project({{ name }})
+
+# Find the Lean framework
+find_package(lean REQUIRED)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED True)
+
+# Discover and build all packages in src/
+file(GLOB PKG_DIRS src/*)
+foreach(PKG_DIR ${PKG_DIRS})
+    if(IS_DIRECTORY ${PKG_DIR})
+        add_subdirectory(${PKG_DIR})
+    endif()
+endforeach()
+
+# Generate the global CLI tool for this workspace
+lean_generate_cli(lean_cli)

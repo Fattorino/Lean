@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/gabriele/giovanni/framework/build/cmake_install.cmake",
+		"/home/gabriele/giovanni/framework/build/tools/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

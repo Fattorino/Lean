@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+import sys
+import os
+import subprocess
+
+def find_workspace_root():
+    current_dir = os.path.abspath(os.getcwd())
+    while True:
+        if os.path.exists(os.path.join(current_dir, ".lean_workspace")):
+            return current_dir
+        parent = os.path.dirname(current_dir)
+        if parent == current_dir:
+            break
+        current_dir = parent
+    return None
+
+def print_global_usage():
+    print("Usage: lean <command> [args...]")
+    print("Commands:")
+    print("  topic    List, echo, publish, and inspect topics")
+    print("  node     List and inspect nodes")
+    print("  launch   Launch a node deployment")
+    print("  bag      Record, playback, and inspect MCAP files")
+    print("  create   Scaffold workspaces and packages")
+    print("  -h, --help  Show this help message")
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ["-h", "--help"]:
+        print_global_usage()
+        return
+
+    cmd = sys.argv[1]
+
+    # Global utilities that don't need a workspace
+    if cmd == "bag":
+        if len(sys.argv) < 3 or sys.argv[2] in ["-h", "--help"]:
+            print("Usage: lean bag <record|play|info> [args...]")
+            return
+        subcmd = sys.argv[2]
+        if subcmd == "record":
+            subprocess.run(["lean_bag_record"] + sys.argv[3:])
+        elif subcmd == "play":
+            subprocess.run(["lean_bag_play"] + sys.argv[3:])
+        elif subcmd == "info":
+            subprocess.run(["lean_bag_info"] + sys.argv[3:])
+        else:
+            print(f"Unknown bag command: {subcmd}")
+        return
+    elif cmd == "topic":
+        if len(sys.argv) > 2 and sys.argv[2] in ["-h", "--help"]:
+            print("Usage: lean topic <list|echo|hz|info|pub> [args...]")
+            return
+            
+        if len(sys.argv) >= 3 and sys.argv[2] == "pub":
+            if len(sys.argv) < 6:
+                print("Usage: lean topic pub <topic_name> <pkg_name/msg_name> <json_data>")
+                print("Example: lean topic pub /topic_a demo_pkg/SteeringCmd '{\"steering_angle_rad\": 0.5, \"target_velocity_mps\": 1.0}'")
+                return
+                
+            topic_name = sys.argv[3]
+            msg_type_str = sys.argv[4]
+            json_str = sys.argv[5]
+            
+            ws_root = find_workspace_root()
+            if not ws_root:
+                print("\033[31m[ERROR]\033[0m Command 'lean topic pub' requires a compiled workspace.")
+                return
+                
+            generated_path = os.path.join(ws_root, "build", "generated")
+            install_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            lean_pkg_path = os.path.join(install_dir, "lib", f"python{sys.version_info.major}.{sys.version_info.minor}", "dist-packages")
+            if not os.path.exists(lean_pkg_path):
+                lean_pkg_path = os.path.join(install_dir, "lib", f"python{sys.version_info.major}.{sys.version_info.minor}", "site-packages")
+            sys.path.insert(0, generated_path)
+            sys.path.insert(0, lean_pkg_path)
+            
+            try:
+                pkg_name, msg_name = msg_type_str.replace('.', '/').split('/')
+            except ValueError:
+                print("\033[31m[ERROR]\033[0m Message type must be in format <pkg_name>/<msg_name>")
+                return
+                
+            try:
+                import importlib
+                module = importlib.import_module(f"{pkg_name}.msg.{msg_name}")
+                msg_cls = getattr(module, msg_name)
+            except Exception as e:
+                print(f"\033[31m[ERROR]\033[0m Failed to load message type {msg_type_str}: {e}")
+                return
+                
+            try:
+                import json
+                data = json.loads(json_str)
+            except json.JSONDecodeError as e:
+                print(f"\033[31m[ERROR]\033[0m Invalid JSON: {e}")
+                return
+                
+            try:
+                from lean import Publisher
+                pub = Publisher(topic_name, msg_cls)
+                msg = msg_cls()
+                for k, v in data.items():
+                    if hasattr(msg, f"{k}_size"):
+                        # Handle Bounded Vector
+                        size = min(len(v), getattr(msg, f"{k}_data")._length_)
+                        setattr(msg, f"{k}_size", size)
+                        for i in range(size):
+                            getattr(msg, f"{k}_data")[i] = v[i]
+                    else:
+                        setattr(msg, k, v)
+                pub.publish(msg)
+                print(f"Published to {topic_name}: {json.dumps(data)}")
+                pub.close()
+            except Exception as e:
+                print(f"\033[31m[ERROR]\033[0m Failed to publish: {e}")
+                
+            return
+    elif cmd == "create":
+        if len(sys.argv) > 2 and sys.argv[2] in ["-h", "--help"]:
+            print("Usage: lean create <workspace|pkg> <name>")
+            return
+            
+        if len(sys.argv) < 4 or sys.argv[2] not in ["workspace", "pkg"]:
+            print("Usage: lean create <workspace|pkg> <name>")
+            return
+            
+        create_type = sys.argv[2]
+        name = sys.argv[3]
+        
+        install_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        scaffold_dir = os.path.join(install_dir, "share", "lean", "templates", "scaffold")
+        if not os.path.exists(scaffold_dir):
+            scaffold_dir = os.path.join(install_dir, "templates", "scaffold")
+        
+        try:
+            from jinja2 import Environment, FileSystemLoader
+        except ImportError:
+            print("\033[31m[ERROR]\033[0m jinja2 is required but not installed.")
+            return
+            
+        env = Environment(loader=FileSystemLoader(scaffold_dir))
+        
+        if create_type == "workspace":
+            os.makedirs(name, exist_ok=True)
+            os.makedirs(os.path.join(name, "src"), exist_ok=True)
+            
+            with open(os.path.join(name, "CMakeLists.txt"), "w") as f:
+                f.write(env.get_template("workspace_CMakeLists.txt.j2").render(name=name))
+                
+            open(os.path.join(name, ".lean_workspace"), "w").close()
+            print(f"\033[32m[SUCCESS]\033[0m Created workspace '{name}'")
+            
+        elif create_type == "pkg":
+            ws_root = find_workspace_root()
+            if not ws_root:
+                print("\033[31m[ERROR]\033[0m Packages must be created inside a Lean workspace.")
+                return
+                
+            pkg_dir = os.path.join(ws_root, "src", name)
+            if os.path.exists(pkg_dir):
+                print(f"\033[31m[ERROR]\033[0m Package '{name}' already exists.")
+                return
+                
+            os.makedirs(pkg_dir)
+            os.makedirs(os.path.join(pkg_dir, "msg"))
+            os.makedirs(os.path.join(pkg_dir, "config"))
+            os.makedirs(os.path.join(pkg_dir, "launch"))
+            os.makedirs(os.path.join(pkg_dir, "nodes"))
+            
+            with open(os.path.join(pkg_dir, "CMakeLists.txt"), "w") as f:
+                f.write(env.get_template("pkg_CMakeLists.txt.j2").render(pkg_name=name))
+                
+            with open(os.path.join(pkg_dir, "nodes", "my_node.cpp"), "w") as f:
+                f.write(env.get_template("node.cpp.j2").render(pkg_name=name))
+                
+            print(f"\033[32m[SUCCESS]\033[0m Created package '{name}'")
+        return
+        return
+    elif cmd == "launch":
+        if len(sys.argv) > 2 and sys.argv[2] in ["-h", "--help"]:
+            print("Usage: lean launch <package> <launch_file.py> [args...]")
+            print("   or: lean launch <path_to_launch_file.py> [args...]")
+            return
+            
+        if len(sys.argv) < 3:
+            print("Usage: lean launch <package> <launch_file.py> [args...]")
+            print("   or: lean launch <path_to_launch_file.py> [args...]")
+            return
+            
+        ws_root = find_workspace_root()
+        
+        # Check if argument 2 is an explicit file path
+        if os.path.exists(sys.argv[2]) and os.path.isfile(sys.argv[2]):
+            subprocess.run(["python3", sys.argv[2]] + sys.argv[3:])
+            return
+            
+        # Treat as lean launch <package> <launch_file>
+        if len(sys.argv) < 4:
+            print("\033[31m[ERROR]\033[0m Usage: lean launch <package> <launch_file.py>")
+            return
+            
+        if not ws_root:
+            print("\033[31m[ERROR]\033[0m You are not inside a valid Lean Workspace (missing .lean_workspace file).")
+            return
+            
+        pkg_name = sys.argv[2]
+        launch_file = sys.argv[3]
+        
+        launch_path = os.path.join(ws_root, "src", pkg_name, "launch", launch_file)
+        if not os.path.exists(launch_path):
+            print(f"\033[31m[ERROR]\033[0m Launch file not found: {launch_path}")
+            return
+            
+        subprocess.run(["python3", launch_path] + sys.argv[4:])
+        return
+
+    elif cmd == "node":
+        if len(sys.argv) > 2 and sys.argv[2] in ["-h", "--help"]:
+            print("Usage: lean node <list|info> [args...]")
+            return
+
+    # Workspace-dependent commands
+    ws_root = find_workspace_root()
+    if not ws_root:
+        print(f"\033[31m[ERROR]\033[0m Command 'lean {cmd}' requires a compiled registry.")
+        print("You are not inside a valid Lean Workspace (missing .lean_workspace file).")
+        return
+
+    cli_exec = os.path.join(ws_root, "build", "lean_cli")
+    if not os.path.exists(cli_exec):
+        print("\033[31m[ERROR]\033[0m Could not find compiled lean_cli at: " + cli_exec)
+        print("Make sure you have 'lean_generate_cli(lean_cli)' in your workspace CMakeLists.txt and have compiled it.")
+        return
+
+    # Transparently pass arguments to the workspace-compiled C++ executable
+    subprocess.run([cli_exec] + sys.argv[1:])
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
